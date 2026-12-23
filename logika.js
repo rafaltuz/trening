@@ -4,12 +4,12 @@ const Logika = (() => {
   const PYTANIA = [
     ["sen", "Sen wyraźnie krótszy lub gorszy niż zwykle"],
     ["zmeczenie", "Zmęczenie albo ciężkie nogi od kilku dni"],
-    ["infekcja", "Infekcja w ostatnich 2 tygodniach"],
+    ["infekcja", "Katar bez gorączki albo infekcja w ostatnich 2 tygodniach"],
     ["bol", "Ból, który zmienia krok"],
-    ["objawy", "Objawy infekcji teraz, gorączka albo dreszcze"],
+    ["objawy", "Gorączka, dreszcze albo bóle mięśni jak przy grypie"],
   ];
 
-  /* Punkty jak w planie. Ból zmieniający krok i infekcja teraz od razu oznaczają przerwę, jak w arkuszu „Regeneracja”. */
+  /* Punkty jak w planie. Ból zmieniający krok i gorączka od razu oznaczają przerwę, katar to „lżej”. */
   function ocena(zaznaczone) {
     const z = new Set(zaznaczone);
     if (z.has("objawy")) return { wynik: "przerwa", powod: "Bez treningu. Po chorobie najpierw kilka dni samego biegu spokojnego." };
