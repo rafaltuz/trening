@@ -1,0 +1,62 @@
+:root {
+  color-scheme: light dark;
+  --tlo: #f4f6fa; --karta: #fff; --tekst: #1b2333; --cichy: #566077; --linia: #c9d1e0; --akcent: #1f3864; --na-akcencie: #fff;
+  --pole: #fff; --dobrze: #1c6b3c; --uwaga: #8a4b00; --stop: #a3211b;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --tlo: #10151f; --karta: #1a2231; --tekst: #e8ecf4; --cichy: #a7b1c6; --linia: #3a465c; --akcent: #a9c4f5; --na-akcencie: #10203f;
+    --pole: #10151f; --dobrze: #7fd6a0; --uwaga: #f2b766; --stop: #ff9d95;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--tlo); color: var(--tekst); font: 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 560px; margin: 0 auto; padding: calc(12px + env(safe-area-inset-top)) 14px calc(96px + env(safe-area-inset-bottom)); outline: none; }
+h1 { font-size: 1.3rem; line-height: 1.25; margin: 0; }
+h2 { font-size: 1.15rem; line-height: 1.3; margin: 0 0 8px; }
+p { margin: 0 0 10px; overflow-wrap: anywhere; }
+.gora { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: center; margin-bottom: 12px; }
+.gora p { margin: 0; color: var(--cichy); font-size: .95rem; }
+.gora button { width: 48px; height: 48px; flex: none; font-size: 1.7rem; line-height: 1; padding: 0 0 4px; }
+.karta { background: var(--karta); border: 1px solid var(--linia); border-radius: 14px; padding: 16px; margin: 12px 0; }
+.karta > :last-child, form > :last-child { margin-bottom: 0; }
+.trening h2 { font-size: 1.5rem; }
+.faza { color: var(--cichy); font-size: .9rem; margin-bottom: 4px; }
+.cichy { color: var(--cichy); font-size: .92rem; }
+.zmiana { color: var(--uwaga); font-weight: 600; }
+dl { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0 0 10px; }
+dt { color: var(--cichy); font-size: .88rem; }
+dd { margin: 0; font-size: 1.15rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+button, .przycisk { font: inherit; font-weight: 600; min-height: 48px; border-radius: 10px; border: 1px solid var(--linia); background: var(--karta); color: var(--akcent); padding: 10px 16px; cursor: pointer; touch-action: manipulation; }
+.glowny { display: block; width: 100%; background: var(--akcent); color: var(--na-akcencie); border-color: var(--akcent); text-align: center; margin: 12px 0; }
+.drugi { display: block; width: 100%; text-align: center; margin: 10px 0; }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible, .ukryty:focus-visible + label { outline: 3px solid var(--uwaga); outline-offset: 2px; }
+.ukryty { position: absolute; width: 1px; height: 1px; opacity: 0; }
+fieldset { border: 0; margin: 0; padding: 0; }
+legend { padding: 0; margin-bottom: 6px; color: var(--cichy); font-size: .95rem; }
+.znacznik { display: flex; align-items: center; gap: 12px; min-height: 48px; border-top: 1px solid var(--linia); padding: 6px 0; font-weight: 400; }
+.znacznik input { width: 24px; height: 24px; flex: none; accent-color: var(--akcent); }
+.wynik { font-size: 1.3rem; font-weight: 700; }
+.dobrze { color: var(--dobrze); } .uwaga { color: var(--uwaga); } .stop, .blad { color: var(--stop); }
+.blad { font-weight: 600; } .blad:empty { display: none; }
+label, .etykieta { display: block; font-weight: 600; margin: 0 0 4px; }
+.dwa { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px; }
+form input, textarea { width: 100%; min-height: 48px; font: inherit; color: inherit; background: var(--pole); border: 1px solid var(--cichy); border-radius: 10px; padding: 10px 12px; }
+textarea { margin-bottom: 10px; resize: vertical; }
+.skala { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 6px 0; }
+.skala button { padding: 0; }
+.skala button[aria-pressed="true"] { background: var(--akcent); color: var(--na-akcencie); border-color: var(--akcent); }
+.duzy { font-size: 1.15rem; font-weight: 600; }
+summary { font-weight: 600; color: var(--akcent); min-height: 28px; cursor: pointer; }
+details[open] summary { margin-bottom: 10px; }
+ul { margin: 0; padding: 0; list-style: none; } li { padding: 7px 0; border-top: 1px solid var(--linia); }
+.jutro { padding: 4px 2px; }
+nav { position: fixed; inset: auto 0 0; display: flex; background: var(--karta); border-top: 1px solid var(--linia); padding-bottom: env(safe-area-inset-bottom); }
+nav button { flex: 1; min-height: 58px; border: 0; border-radius: 0; background: none; color: var(--cichy); }
+nav button[aria-current="page"] { color: var(--akcent); box-shadow: inset 0 3px var(--akcent); }
+#licznik { display: inline-block; min-width: 22px; margin-left: 8px; padding: 0 6px; border-radius: 11px; background: var(--akcent); color: var(--na-akcencie); font-size: .85rem; }
+#komunikat { position: fixed; left: 14px; right: 14px; bottom: calc(72px + env(safe-area-inset-bottom)); max-width: 532px; margin: 0 auto; background: var(--tekst); color: var(--tlo); border-radius: 10px; padding: 12px 16px; visibility: hidden; }
+#komunikat.widac { visibility: visible; }
