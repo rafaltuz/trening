@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Ankieta treningowa</title>
+<style>
+:root{--g:#1F3864;--t:#1b2333;--c:#55607a;--l:#c9d1e0;--b:#f4f6fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--b);color:var(--t);font:17px/1.5 Arial,Helvetica,sans-serif}
+main{max-width:620px;margin:0 auto;padding:24px 16px 60px}
+h1{color:var(--g);font-size:28px;margin:0 0 6px}
+h2{color:var(--g);font-size:20px;margin:0 0 12px}
+section{background:#fff;border:1px solid var(--l);border-radius:12px;padding:18px 16px;margin:18px 0}
+fieldset{border:0;margin:0 0 16px;padding:0}
+legend,.et{font-weight:bold;margin-bottom:6px;padding:0;display:block}
+.w{display:flex;flex-wrap:wrap;gap:8px}
+.w label{border:1px solid var(--l);border-radius:8px;padding:10px 14px;min-height:44px;cursor:pointer}
+.w label:has(:checked){border-color:var(--g);background:#e8edf7}
+input[type=radio]{accent-color:var(--g);margin-right:6px}
+input[type=text],input[type=date],select{font:inherit;width:100%;max-width:260px;min-height:44px;padding:8px 10px;border:1px solid #8a94a8;border-radius:8px;background:#fff;color:var(--t)}
+.p{margin-bottom:16px}
+button{font:inherit;font-weight:bold;min-height:48px;padding:10px 20px;border-radius:10px;border:1px solid var(--g);background:var(--g);color:#fff;cursor:pointer;margin:0 8px 8px 0}
+button.d{background:#fff;color:var(--g)}
+:focus-visible{outline:3px solid #c55a11;outline-offset:2px}
+#kod{font-family:Consolas,monospace;font-size:15px;overflow-wrap:anywhere;background:var(--b);border:1px solid var(--l);border-radius:8px;padding:12px}
+.m{color:var(--c);font-size:15px}
+#blad{color:#a1260d;font-weight:bold}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Ankieta treningowa</h1>
+<p>Na tej podstawie powstanie Twój plan. Zajmie to około 3 minut.</p>
+<p class="m">Odpowiedzi zostają na Twoim urządzeniu. Na końcu dostaniesz krótki kod do wysłania. Nie ma w nim nazwiska ani informacji o zdrowiu.</p>
+<form id="f" novalidate>
+<section id="s-bezp"><h2>Najpierw bezpieczeństwo</h2></section>
+<section id="stop" hidden role="status"><h2>Najpierw rozmowa</h2><p id="stop-t"></p></section>
+<div id="dalej">
+<section id="s-forma"><h2>Twoja forma</h2></section>
+<section id="s-start" hidden><h2>Twój cel</h2></section>
+<p id="blad" role="alert"></p>
+<button type="submit">Pokaż kod</button>
+</div>
+</form>
+<section id="wynik" hidden tabindex="-1"><h2>Gotowe</h2>
+<p>Wyślij mi ten kod w wiadomości. Na jego podstawie przygotuję plan.</p>
+<p id="kod"></p>
+<button type="button" id="kopiuj">Kopiuj</button><button type="button" class="d" id="wyslij" hidden>Wyślij</button>
+<p id="info" role="status"></p>
+</section>
+</main>
+<script>
+"use strict";
+const BEZP = ["Czy lekarz zalecił Ci ograniczenie wysiłku albo leczysz się na serce lub ciśnienie?", "Czy przy wysiłku zdarzył Ci się ból lub ucisk w klatce piersiowej, kołatanie serca, zawroty głowy albo omdlenie?", "Czy masz świeży uraz albo ból stawu, który nasila się przy chodzeniu?"], PYT = {"marsz": "Czy przejdziesz szybkim marszem 30 minut bez zatrzymania?", "bieg10": "Czy przebiegniesz spokojnie 10 minut bez zatrzymania?", "bieg30": "Czy przebiegniesz spokojnie 30 minut bez zatrzymania?", "regularnie": "Czy biegasz regularnie od co najmniej 3 miesięcy, 3 razy w tygodniu, a dłuższy bieg trwa około godziny?", "sport": "Czy uprawiasz regularnie inny sport wytrzymałościowy (rower, nordic walking, pływanie)?"};
+function suma(t){let s=7;for(const z of t)s=(s*31+z.charCodeAt(0))%65521;return s.toString(16).padStart(4,"0")}
+function zbudujKod(o){const t="TRENING1;"+Object.entries(o).map(([k,v])=>k+"="+v).join(";");return t+";k="+suma(t)}
+const liczba=t=>/^\d{1,3}([.,]\d)?$/.test(t.trim())?Number(t.trim().replace(",",".")):NaN;
+const czas=t=>/^(\d{1,3}:[0-5]\d|\d:[0-5]\d:[0-5]\d)$/.test(t.trim());
+/* v: odpowiedzi z formularza → {kod} albo {blad, pole} */
+function odpowiedzi(v){
+  if(!v.co)return{blad:"Zaznacz, co chcesz robić.",pole:"co"};
+  const o={co:v.co},nr={marsz:"m",bieg10:"a",bieg30:"b",regularnie:"r"};
+  for(const k of v.co==="nw"?["marsz"]:["marsz","bieg10","bieg30","regularnie"]){
+    if(!v[k])return{blad:"Odpowiedz na pytania o formę.",pole:k};
+    o[nr[k]]=v[k]==="t"?1:0;
+    if(v[k]==="n")break;
+  }
+  if(!v.sport)return{blad:"Odpowiedz na pytanie o inny sport.",pole:"sport"};
+  o.s=v.sport==="t"?1:0;
+  if(o.r===1){
+    if(v.dystans==="")return{blad:"Wybierz cel.",pole:"dystans"};
+    o.d=Number(v.dystans);
+    if(o.d){
+      const km=liczba(v.km);
+      if(!(km>0))return{blad:"Wpisz, ile kilometrów tygodniowo biegasz teraz.",pole:"km"};
+      if(!v.dni)return{blad:"Wybierz, ile dni w tygodniu możesz biegać.",pole:"dni"};
+      o.km=km;o.dni=Number(v.dni);
+      if(v.wd||v.wt.trim()){
+        if(!v.wd||!czas(v.wt))return{blad:"Podaj dystans i czas, np. 28:30 albo 1:55:00.",pole:v.wd?"wt":"wd"};
+        o.wd=v.wd;o.wt=v.wt.trim();
+      }
+      if(v.data)o.z=v.data;
+      if(o.d===42){
+        if(!v.pol)return{blad:"Zaznacz, czy masz za sobą półmaraton.",pole:"pol"};
+        if(!v.jak)return{blad:"Zaznacz, jak chcesz pobiec maraton.",pole:"jak"};
+        o.p=v.pol==="t"?1:0;o.u=v.jak==="u"?1:0;
+      }
+    }
+  }
+  return{kod:zbudujKod(o)};
+}
+if(typeof module!=="undefined")module.exports={zbudujKod,odpowiedzi};
+if(typeof document!=="undefined"){
+const $=i=>document.getElementById(i),f=$("f");
+function radio(n,t,w){const s=document.createElement("fieldset");s.id="p-"+n;const l=document.createElement("legend");l.textContent=t;const d=document.createElement("div");d.className="w";
+  for(const[a,b]of w){const x=document.createElement("label"),i=document.createElement("input");i.type="radio";i.name=n;i.value=a;x.append(i,b);d.append(x)}s.append(l,d);return s}
+function pole(n,t,e,o){const d=document.createElement("div");d.className="p";d.id="p-"+n;const l=document.createElement("label");l.className="et";l.htmlFor="i-"+n;l.textContent=t;e.id="i-"+n;e.name=n;d.append(l,e);if(o){const m=document.createElement("div");m.className="m";m.textContent=o;d.append(m)}return d}
+function lista(w){const s=document.createElement("select");for(const[a,b]of w)s.add(new Option(b,a));return s}
+function tekst(tryb,typ){const i=document.createElement("input");i.type=typ||"text";if(tryb)i.inputMode=tryb;i.autocomplete="off";return i}
+const TN=[["t","tak"],["n","nie"]];
+BEZP.forEach((q,i)=>$("s-bezp").append(radio("z"+i,q,TN)));
+$("s-bezp").append(radio("wiek","Czy masz mniej niż 18 lat?",TN));
+$("s-forma").append(radio("co","Co chcesz robić?",[["bieg","bieganie"],["nw","nordic walking"]]));
+for(const k of["marsz","bieg10","bieg30","regularnie","sport"])$("s-forma").append(radio(k,PYT[k],TN));
+$("s-start").append(
+  pole("dystans","Do czego się przygotowujemy?",lista([["","wybierz"],["0","bez startu, chcę biegać regularnie"],["5","5 km"],["10","10 km"],["21","półmaraton"],["42","maraton"]])),
+  pole("data","Data startu",tekst("","date"),"Nie znasz jeszcze daty? Zostaw puste."),
+  pole("km","Ile kilometrów tygodniowo biegasz teraz?",tekst("decimal")),
+  pole("dni","Ile dni w tygodniu możesz biegać?",lista([["","wybierz"],["3","3"],["4","4"],["5","5"],["6","6"]])),
+  pole("wd","Ostatni wynik z 3 miesięcy: dystans",lista([["","nie mam"],["5","5 km"],["10","10 km"],["21.0975","półmaraton"],["42.195","maraton"]])),
+  pole("wt","Czas",tekst(""),"Na przykład 28:30 albo 1:55:00."),
+  radio("pol","Czy masz za sobą półmaraton?",TN),
+  radio("jak","Jak chcesz pobiec maraton?",[["c","na czas"],["u","żeby ukończyć"]]));
+const w=n=>{const e=f.elements[n];return e?e.value:""};
+function odswiez(){
+  const zdr=BEZP.some((_,i)=>w("z"+i)==="t"),ml=w("wiek")==="t";
+  $("stop").hidden=!(zdr||ml);$("dalej").hidden=zdr||ml;
+  $("stop-t").textContent=zdr?"Zanim zaczniesz, porozmawiaj z lekarzem. Gdy da zielone światło, wróć do tej ankiety.":"Napisz do mnie razem z rodzicem albo opiekunem. Plan ustalimy wspólnie.";
+  const nw=w("co")==="nw";let ok=true;
+  for(const k of["marsz","bieg10","bieg30","regularnie"]){$("p-"+k).hidden=!(ok&&(!nw||k==="marsz"));ok=ok&&w(k)==="t"}
+  const start=!nw&&ok,d=w("dystans");
+  $("s-start").hidden=!start;
+  for(const k of["data","km","dni","wd","wt"])$("p-"+k).hidden=!(Number(d)>0);
+  if(!w("wd"))$("p-wt").hidden=true;
+  for(const k of["pol","jak"])$("p-"+k).hidden=d!=="42";
+  $("wynik").hidden=true;$("blad").textContent="";
+}
+f.addEventListener("input",odswiez);f.addEventListener("change",odswiez);
+f.addEventListener("submit",e=>{e.preventDefault();
+  if([...BEZP.map((_,i)=>"z"+i),"wiek"].some(n=>!w(n))){$("blad").textContent="Najpierw odpowiedz na pytania o bezpieczeństwo.";return}
+  const v={};for(const n of["co","marsz","bieg10","bieg30","regularnie","sport","dystans","data","km","dni","wd","wt","pol","jak"])v[n]=w(n);
+  if(!v.wd)v.wt="";
+  const r=odpowiedzi(v);
+  if(r.blad){$("blad").textContent=r.blad;const p=$("p-"+r.pole).querySelector("input,select");p.focus();return}
+  $("kod").textContent=r.kod;$("info").textContent="";$("wynik").hidden=false;$("wyslij").hidden=!navigator.share;$("wynik").focus();
+});
+$("kopiuj").addEventListener("click",async()=>{const t=$("kod").textContent;
+  try{await navigator.clipboard.writeText(t);$("info").textContent="Skopiowane."}
+  catch{const s=getSelection(),r=document.createRange();r.selectNodeContents($("kod"));s.removeAllRanges();s.addRange(r);$("info").textContent=document.execCommand("copy")?"Skopiowane.":"Zaznaczyłem kod, skopiuj go ręcznie."}});
+$("wyslij").addEventListener("click",()=>navigator.share({text:$("kod").textContent}).catch(()=>{}));
+odswiez();
+}
+</script>
+</body>
+</html>
