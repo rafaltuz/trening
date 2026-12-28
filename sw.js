@@ -1,5 +1,5 @@
 /* Działanie bez internetu. Po każdej zmianie plików aplikacji podnieś numer. */
-const PAMIEC = "trening-2";
+const PAMIEC = "trening-3";
 const PLIKI = ["./", "index.html", "styl.css", "logika.js", "aplikacja.js", "manifest.webmanifest", "ikona-180.png", "ikona-192.png", "ikona-512.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(PAMIEC).then((c) => c.addAll(PLIKI.map((p) => new Request(p, { cache: "reload" })))).then(() => self.skipWaiting()));

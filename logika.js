@@ -72,6 +72,43 @@ const Logika = (() => {
       }),
     }, null, 1);
   }
-  return { PYTANIA, ocena, naTekst, naDate, przesun, liczba, km, minuty, sprawdzWpis, tempo, sprawdzPlan, dziennikDoPliku };
+
+  /* Karta „Siła i sprawność” (karta_sila.py, zgodność pilnuje test_aplikacja.py). strony = osobno na każdą nogę albo bok. */
+  const SILA = [
+    { nazwa: "Przysiad", uwaga: "kolana nad stopami, plecy proste",
+      start: { jak: "do krzesła", serie: 2, powt: 10 }, dalej: { jak: "bez krzesła, wolno w dół (3 s)", serie: 3, powt: 12 } },
+    { nazwa: "Wykrok w tył", uwaga: "krok spokojny, tułów prosto",
+      start: { jak: "z podparciem o ścianę", serie: 2, powt: 8, strony: "noga" }, dalej: { jak: "bez podparcia", serie: 3, powt: 10, strony: "noga" } },
+    { nazwa: "Wspięcia na palce", uwaga: "powoli w dół, pełny zakres",
+      start: { jak: "obie nogi", serie: 2, powt: 15 }, dalej: { jak: "jedna noga na stopniu", serie: 3, powt: 12, strony: "noga" } },
+    { nazwa: "Mostek biodrowy", uwaga: "pośladki napięte, bez wyginania pleców",
+      start: { jak: "obie nogi", serie: 2, powt: 12 }, dalej: { jak: "jedna noga", serie: 3, powt: 10, strony: "noga" } },
+    { nazwa: "Deska", uwaga: "ciało w jednej linii, oddychaj",
+      start: { jak: "na kolanach", serie: 2, sek: 20 }, dalej: { jak: "na przedramionach", serie: 3, sek: 40 } },
+    { nazwa: "Deska bokiem", uwaga: "biodro wysoko",
+      start: { jak: "na kolanach", serie: 2, sek: 15, strony: "bok" }, dalej: { jak: "na stopach", serie: 3, sek: 30, strony: "bok" } },
+    { nazwa: "Stanie na jednej nodze", uwaga: "przy myciu zębów też się liczy",
+      start: { jak: "ręka przy ścianie", serie: 2, sek: 30, strony: "noga" },
+      dalej: { jak: "z zamkniętymi oczami albo na poduszce", serie: 2, sek: 30, strony: "noga" } },
+  ];
+  const PRZERWA_SERIA = 45, ZMIANA_STRONY = 5;  // sekundy; własne założenie, przerwę można pominąć
+
+  /* Trening siły jako lista kroków: ćwiczenie, seria, strona i przerwa po kroku. */
+  function krokiSily(etap) {
+    const kroki = [];
+    SILA.forEach((c, nr) => {
+      const p = c[etap];
+      const strony = p.strony ? ["lewa", "prawa"].map((s) => (p.strony === "bok" ? `${s} strona` : `${s} noga`)) : [""];
+      for (let seria = 1; seria <= p.serie; seria++) strony.forEach((strona, i) => kroki.push({
+        nr: nr + 1, nazwa: c.nazwa, jak: p.jak, uwaga: c.uwaga, seria, serie: p.serie, strona, powt: p.powt || null, sek: p.sek || null,
+        przerwa: i < strony.length - 1 ? ZMIANA_STRONY : PRZERWA_SERIA }));
+    });
+    kroki[kroki.length - 1].przerwa = 0;
+    return kroki;
+  }
+  /* Ile sekund zostało: liczone z zegara, więc uśpiony ekran niczego nie gubi. */
+  const zostalo = (koniec, teraz) => Math.max(0, Math.ceil((koniec - teraz) / 1000));
+
+  return { SILA, krokiSily, zostalo, PYTANIA, ocena, naTekst, naDate, przesun, liczba, km, minuty, sprawdzWpis, tempo, sprawdzPlan, dziennikDoPliku };
 })();
 if (typeof module !== "undefined") module.exports = Logika;

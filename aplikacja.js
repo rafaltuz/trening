@@ -1,5 +1,5 @@
 "use strict";
-const KLUCZE = { plan: "trening.plan", dziennik: "trening.dziennik", gotowosc: "trening.gotowosc" };
+const KLUCZE = { plan: "trening.plan", dziennik: "trening.dziennik", gotowosc: "trening.gotowosc", etap: "trening.etap" };
 const OPISY = { 1: "bardzo, bardzo lekko", 2: "lekko", 3: "umiarkowanie", 4: "trochę ciężko", 5: "ciężko", 6: "ciężko", 7: "bardzo ciężko", 8: "bardzo ciężko", 9: "bardzo ciężko", 10: "maksymalnie" };
 const L = Logika;
 const ekran = document.getElementById("ekran");
@@ -15,6 +15,7 @@ let widok = "trening";
 let dzis = L.naTekst(new Date());
 let dzien = dzis;
 let edycja = false;
+let sila = null;  // trwający trening siły: { kroki, i, faza: "robisz" | "odliczanie" | "przerwa", koniec, od }
 
 /* Element z tekstem; dane zawsze jako tekst, nigdy jako HTML */
 function el(tag, wlasc = {}, ...dzieci) {
@@ -48,7 +49,7 @@ function rysuj() {
   l.textContent = n;
   l.setAttribute("aria-label", `, do przeniesienia: ${n}`);
   document.querySelectorAll("nav button").forEach((b) => b.setAttribute("aria-current", b.dataset.widok === widok ? "page" : "false"));
-  ekran.replaceChildren(...(widok === "dane" ? ekranDane() : ekranTrening()));
+  ekran.replaceChildren(...{ dane: ekranDane, sila: ekranSila, trening: ekranTrening }[widok]());
 }
 function idz(data) { dzien = data; edycja = false; rysuj(); window.scrollTo(0, 0); }
 
@@ -75,6 +76,8 @@ function ekranTrening() {
     wynik.push(kartaTreningu(d, o));
     if (d.trening && dzien === dzis && !wpis) wynik.push(kartaGotowosci(stan, o));
     if (d.trening && !wpis && !(o && o.wynik === "przerwa")) wynik.push(...przygotowanie(d, o));
+    if (d.trening && dzien === dzis && /siła|siłow/i.test(d.opis) && !(o && o.wynik === "przerwa"))
+      wynik.push(el("button", { type: "button", klasa: "drugi", onclick: () => { widok = "sila"; rysuj(); window.scrollTo(0, 0); } }, "Siła ze stoperem"));
   }
   if (dzien <= dzis && (d || wpis)) wynik.push(kartaWpisu(d, wpis));
   const j = d && plan.dni.find((x) => x.data === L.przesun(dzien, 1));
@@ -201,9 +204,121 @@ function kartaWpisu(d, wpis) {
   return el("section", { klasa: "karta" }, el("h2", {}, wpis ? "Popraw wpis" : "Po treningu"), formularz);
 }
 
+/* ---------- Siła ---------- */
+let dzwiek = null, blokada = null, tykanie = null;
+function sygnal() {
+  if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  if (!dzwiek) return;
+  try {
+    const o = dzwiek.createOscillator(), g = dzwiek.createGain();
+    o.frequency.value = 880;
+    g.gain.value = 0.2;
+    o.connect(g).connect(dzwiek.destination);
+    o.start();
+    o.stop(dzwiek.currentTime + 0.25);
+  } catch { /* bez dźwięku stoper działa dalej */ }
+}
+async function nieGas(tak) {
+  try {
+    if (tak && navigator.wakeLock && !blokada) {
+      blokada = await navigator.wakeLock.request("screen");
+      blokada.addEventListener("release", () => { blokada = null; });
+      if (!sila) await blokada.release();
+    } else if (!tak && blokada) await blokada.release();
+  } catch { /* ekran zgaśnie, czas i tak liczy się z zegara */ }
+}
+function odliczaj(faza, sekundy) {
+  sila.faza = faza;
+  sila.koniec = Date.now() + sekundy * 1000;
+  clearInterval(tykanie);
+  tykanie = setInterval(tyknij, 200);
+}
+function tyknij() {
+  if (!sila || sila.faza === "robisz") { clearInterval(tykanie); return; }
+  const s = L.zostalo(sila.koniec, Date.now());
+  const pole = document.getElementById("stoper");
+  if (pole) pole.textContent = String(s);
+  if (s > 0) return;
+  clearInterval(tykanie);
+  sygnal();
+  if (sila.faza === "odliczanie") krokZrobiony();
+  else { sila.faza = "robisz"; if (widok === "sila") rysuj(); }
+}
+function krokZrobiony() {
+  const k = sila.kroki[sila.i];
+  sila.i += 1;
+  if (sila.i >= sila.kroki.length) {
+    const minuty = Math.max(1, Math.round((Date.now() - sila.od) / 60000));
+    zakonczSile();
+    powiedz(`Siła zrobiona, ok. ${minuty} min. Możesz dopisać „siła” w uwagach treningu.`);
+    return;
+  }
+  odliczaj("przerwa", k.przerwa);
+  if (widok === "sila") { rysuj(); window.scrollTo(0, 0); }
+}
+function zakonczSile() {
+  clearInterval(tykanie);
+  sila = null;
+  nieGas(false);
+  if (widok === "sila") rysuj();
+}
+function zacznijSile(etap) {
+  zapisz("etap", etap);
+  try { dzwiek = dzwiek || new (window.AudioContext || window.webkitAudioContext)(); dzwiek.resume(); } catch { dzwiek = null; }
+  sila = { kroki: L.krokiSily(etap), i: 0, faza: "robisz", koniec: 0, od: Date.now() };
+  nieGas(true);
+  rysuj();
+  window.scrollTo(0, 0);
+}
+const ile = (k) => (k.sek ? `${k.sek}\u00a0s` : `${k.powt}\u00a0razy`);
+function ekranSila() {
+  if (sila) return ekranKroku();
+  const etap = czytaj("etap", "start");
+  const przerwa = gotowosc[dzis] && L.ocena(gotowosc[dzis]).wynik === "przerwa";
+  const opis = (p) => `${p.jak}, ${p.serie} × ${p.powt || `${p.sek} s`}${p.strony === "bok" ? " na stronę" : p.strony ? " na nogę" : ""}`;
+  const lista = (e) => el("ul", {}, L.SILA.map((c) => el("li", {}, el("strong", {}, c.nazwa), `: ${opis(c[e])}`)));
+  const karta = (e, tytul, dlaKogo) => el("section", { klasa: "karta" }, el("h2", {}, tytul), el("p", {}, dlaKogo),
+    el("details", {}, el("summary", {}, "Ćwiczenia"), lista(e)),
+    el("button", { type: "button", klasa: etap === e ? "glowny" : "drugi", onclick: () => zacznijSile(e) }, "Zaczynam"));
+  return [el("h1", {}, "Siła i sprawność"),
+    przerwa ? el("section", { klasa: "karta" }, el("p", { klasa: "wynik stop" }, "Dziś przerwa"), el("p", {}, "Tak wyszło z oceny gotowości. Siłę też przełóż.")) : null,
+    el("p", { klasa: "cichy" }, "7 ćwiczeń bez sprzętu, dwa razy w tygodniu. Najlepiej w dzień bez biegania albo po spokojnym biegu."),
+    karta("start", "Start", "Na początek i po przerwie."),
+    karta("dalej", "Dalej", "Gdy „Start” przestaje być wyzwaniem, zwykle po 3–6 tygodniach."),
+    el("p", { klasa: "cichy" }, "Ostry ból w stawie: przerwij to ćwiczenie.")].filter(Boolean);
+}
+function ekranKroku() {
+  const k = sila.kroki[sila.i];
+  const przerwa = sila.faza === "przerwa";
+  const nastepny = () => { sila.faza = "robisz"; clearInterval(tykanie); rysuj(); };
+  const karta = el("section", { klasa: "karta trening krok" },
+    el("p", { klasa: "faza" }, przerwa ? "Za chwilę" : `Ćwiczenie ${k.nr} z ${L.SILA.length}`),
+    el("h2", {}, k.nazwa),
+    k.strona ? el("p", { klasa: "duzy" }, k.strona) : null,
+    el("p", {}, `${k.jak}; ${k.uwaga}`),
+    el("p", { klasa: "duzy" }, `Seria ${k.seria} z ${k.serie}: ${ile(k)}`));
+  if (sila.faza !== "robisz") karta.append(el("p", { klasa: "stoper", id: "stoper", role: "timer" }, String(L.zostalo(sila.koniec, Date.now()))),
+    el("p", { klasa: "cichy srodek" }, przerwa ? "sekund przerwy" : "sekund"));
+  if (przerwa) karta.append(el("button", { type: "button", klasa: "glowny", onclick: nastepny }, "Już teraz"));
+  else if (sila.faza === "robisz") karta.append(k.sek
+    ? el("button", { type: "button", klasa: "glowny", onclick: () => { odliczaj("odliczanie", k.sek); rysuj(); } }, `Start ${k.sek} s`)
+    : el("button", { type: "button", klasa: "glowny", onclick: krokZrobiony }, "Zrobione"));
+  return [el("header", { klasa: "gora" }, el("h1", {}, "Siła i sprawność")),
+    el("progress", { max: sila.kroki.length, value: sila.i, "aria-label": "Postęp treningu siły" }), karta,
+    el("div", { klasa: "dwa" },
+      el("button", { type: "button", klasa: "drugi", onclick: () => { clearInterval(tykanie); sila.faza = "robisz"; pominCwiczenie(); } }, "Pomiń ćwiczenie"),
+      el("button", { type: "button", klasa: "drugi", onclick: () => { if (confirm("Zakończyć trening siły?")) zakonczSile(); } }, "Zakończ"))];
+}
+function pominCwiczenie() {
+  const nr = sila.kroki[sila.i].nr;
+  while (sila.i < sila.kroki.length && sila.kroki[sila.i].nr === nr) sila.i += 1;
+  if (sila.i >= sila.kroki.length) zakonczSile();
+  else rysuj();
+}
+
 /* ---------- Dane ---------- */
 function wyborPlanu() {
-  const pole = el("input", { type: "file", id: "plik-planu", klasa: "ukryty", onchange: async () => {
+  const pole = el("input", { type: "file", accept: ".json,.txt,application/json,text/plain", id: "plik-planu", klasa: "ukryty", onchange: async () => {
     const plik = pole.files[0];
     if (!plik) return;
     let p = null;
@@ -266,6 +381,7 @@ document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click
 /* Telefon trzyma aplikację otwartą przez noc: po powrocie sprawdź, czy zmienił się dzień */
 document.addEventListener("visibilitychange", () => {
   const teraz = L.naTekst(new Date());
+  if (!document.hidden && sila) nieGas(true);
   if (document.hidden || teraz === dzis) return;
   if (dzien === dzis && !edycja) dzien = teraz;
   dzis = teraz;
